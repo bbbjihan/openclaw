@@ -229,6 +229,39 @@ describe("docker-setup.sh", () => {
     expect(onboardIdx).toBeGreaterThan(chownIdx);
   });
 
+  it("pins container workspace path before onboarding when config has host path", async () => {
+    const activeSandbox = requireSandbox(sandbox);
+    const configDir = join(activeSandbox.rootDir, "config-workspace-pin");
+    const workspaceDir = join(activeSandbox.rootDir, "workspace-workspace-pin");
+    await mkdir(configDir, { recursive: true });
+    await writeFile(
+      join(configDir, "openclaw.json"),
+      JSON.stringify({
+        agents: {
+          defaults: {
+            workspace: "/Users/dev/.openclaw/workspace",
+          },
+        },
+      }),
+    );
+
+    const result = runDockerSetup(activeSandbox, {
+      OPENCLAW_CONFIG_DIR: configDir,
+      OPENCLAW_WORKSPACE_DIR: workspaceDir,
+    });
+
+    expect(result.status).toBe(0);
+    const log = await readFile(activeSandbox.logPath, "utf8");
+    const pinIdx = log.indexOf(
+      "config set agents.defaults.workspace /home/node/.openclaw/workspace",
+    );
+    const onboardIdx = log.indexOf(
+      "run --rm openclaw-cli onboard --mode local --no-install-daemon",
+    );
+    expect(pinIdx).toBeGreaterThanOrEqual(0);
+    expect(onboardIdx).toBeGreaterThan(pinIdx);
+  });
+
   it("reuses existing config token when OPENCLAW_GATEWAY_TOKEN is unset", async () => {
     const activeSandbox = requireSandbox(sandbox);
     const configDir = join(activeSandbox.rootDir, "config-token-reuse");
